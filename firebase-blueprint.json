@@ -1,0 +1,113 @@
+{
+  "entities": {
+    "CreatorProfileDoc": {
+      "title": "CreatorProfileDoc",
+      "description": "Authenticated creator profile and station identity stored in user-scoped subcollection.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "handle": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "stationName": { "type": "string", "minLength": 0, "maxLength": 140 },
+        "bio": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "websiteUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "publicVisible": { "type": "boolean" },
+        "createdAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "handle",
+        "stationName",
+        "bio",
+        "websiteUrl",
+        "publicVisible",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudioProjectDoc": {
+      "title": "StudioProjectDoc",
+      "description": "Isolated creative studio project synchronized per authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "title": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "brief": { "type": "string", "minLength": 0, "maxLength": 4000 },
+        "direction": { "type": "string", "minLength": 0, "maxLength": 2000 },
+        "lyrics": { "type": "string", "minLength": 0, "maxLength": 20000 },
+        "storyboard": { "type": "string", "minLength": 0, "maxLength": 30000 },
+        "aspectRatio": { "type": "string", "enum": ["16:9", "9:16", "1:1"] },
+        "sceneCount": { "type": "integer", "minimum": 3, "maximum": 24 },
+        "bpm": { "type": "integer", "minimum": 40, "maximum": 240 },
+        "artifactCount": { "type": "integer", "minimum": 0, "maximum": 200 },
+        "youtubeTitle": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "youtubeDescription": { "type": "string", "minLength": 0, "maxLength": 5000 },
+        "youtubeTags": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 4000 },
+        "createdAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": [
+        "userId",
+        "name",
+        "title",
+        "brief",
+        "direction",
+        "lyrics",
+        "storyboard",
+        "aspectRatio",
+        "sceneCount",
+        "bpm",
+        "artifactCount",
+        "youtubeTitle",
+        "youtubeDescription",
+        "youtubeTags",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StationItemDoc": {
+      "title": "StationItemDoc",
+      "description": "Published or draft Official Station release item belonging to a creator.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["music", "video", "artwork", "beat", "other"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "assetUrl": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "createdAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": [
+        "userId",
+        "kind",
+        "title",
+        "description",
+        "assetUrl",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/CreatorProfileDoc" },
+      "description": "Owner-only creator profile and station identity."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/StudioProjectDoc" },
+      "description": "Owner-only synchronized creative studio projects."
+    },
+    "/users/{userId}/stationItems/{itemId}": {
+      "schema": { "$ref": "#/entities/StationItemDoc" },
+      "description": "Owner-only Official Station release items."
+    }
+  }
+}

@@ -1,0 +1,240 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Zero-trust default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared helpers ----
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid is string && request.auth.uid.size() > 0;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[A-Za-z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isValidAssetUrl(url) {
+      return isBoundedString(url, 1, 1000) &&
+        (url.matches('^https://.*') || url.matches('^http://.*') || url.matches('^content://.*'));
+    }
+
+    // ---- Entity validators ----
+    function isValidProfile(data, ownerUid) {
+      return data.keys().hasAll([
+          'userId',
+          'displayName',
+          'handle',
+          'stationName',
+          'bio',
+          'websiteUrl',
+          'publicVisible',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'displayName',
+          'handle',
+          'stationName',
+          'bio',
+          'websiteUrl',
+          'publicVisible',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.userId is string && data.userId == ownerUid && isValidId(data.userId) &&
+        isBoundedString(data.displayName, 0, 120) &&
+        isBoundedString(data.handle, 0, 64) &&
+        isBoundedString(data.stationName, 0, 140) &&
+        isBoundedString(data.bio, 0, 1000) &&
+        isBoundedString(data.websiteUrl, 0, 500) &&
+        data.publicVisible is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidProject(data, ownerUid) {
+      return data.keys().hasAll([
+          'userId',
+          'name',
+          'title',
+          'brief',
+          'direction',
+          'lyrics',
+          'storyboard',
+          'aspectRatio',
+          'sceneCount',
+          'bpm',
+          'artifactCount',
+          'youtubeTitle',
+          'youtubeDescription',
+          'youtubeTags',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'name',
+          'title',
+          'brief',
+          'direction',
+          'lyrics',
+          'storyboard',
+          'aspectRatio',
+          'sceneCount',
+          'bpm',
+          'artifactCount',
+          'youtubeTitle',
+          'youtubeDescription',
+          'youtubeTags',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.userId is string && data.userId == ownerUid && isValidId(data.userId) &&
+        isBoundedString(data.name, 1, 160) &&
+        isBoundedString(data.title, 0, 200) &&
+        isBoundedString(data.brief, 0, 4000) &&
+        isBoundedString(data.direction, 0, 2000) &&
+        isBoundedString(data.lyrics, 0, 20000) &&
+        isBoundedString(data.storyboard, 0, 30000) &&
+        data.aspectRatio in ['16:9', '9:16', '1:1'] &&
+        data.sceneCount is int && data.sceneCount >= 3 && data.sceneCount <= 24 &&
+        data.bpm is int && data.bpm >= 40 && data.bpm <= 240 &&
+        data.artifactCount is int && data.artifactCount >= 0 && data.artifactCount <= 200 &&
+        isBoundedString(data.youtubeTitle, 0, 200) &&
+        isBoundedString(data.youtubeDescription, 0, 5000) &&
+        isBoundedString(data.youtubeTags, 0, 1000) &&
+        isBoundedString(data.notes, 0, 4000) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStationItem(data, ownerUid) {
+      return data.keys().hasAll([
+          'userId',
+          'kind',
+          'title',
+          'description',
+          'assetUrl',
+          'visibility',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'kind',
+          'title',
+          'description',
+          'assetUrl',
+          'visibility',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.userId is string && data.userId == ownerUid && isValidId(data.userId) &&
+        data.kind in ['music', 'video', 'artwork', 'beat', 'other'] &&
+        isBoundedString(data.title, 1, 160) &&
+        isBoundedString(data.description, 0, 1000) &&
+        isValidAssetUrl(data.assetUrl) &&
+        data.visibility in ['public', 'private'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // ---- User-scoped collections ----
+    match /users/{userId}/profile/{docId} {
+      allow get: if isOwner(userId) && isValidId(userId) && docId == 'main';
+      allow list: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && docId == 'main' &&
+        isValidProfile(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) && docId == 'main' &&
+        isValidProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'handle',
+          'stationName',
+          'bio',
+          'websiteUrl',
+          'publicVisible',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(userId) && docId == 'main';
+    }
+
+    match /users/{userId}/projects/{projectId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(projectId);
+      allow list: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidId(projectId) &&
+        isValidProject(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) && isValidId(projectId) &&
+        isValidProject(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'title',
+          'brief',
+          'direction',
+          'lyrics',
+          'storyboard',
+          'aspectRatio',
+          'sceneCount',
+          'bpm',
+          'artifactCount',
+          'youtubeTitle',
+          'youtubeDescription',
+          'youtubeTags',
+          'notes',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(projectId);
+    }
+
+    match /users/{userId}/stationItems/{itemId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(itemId);
+      allow list: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidId(itemId) &&
+        isValidStationItem(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) && isValidId(itemId) &&
+        isValidStationItem(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'kind',
+          'title',
+          'description',
+          'assetUrl',
+          'visibility',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(itemId);
+    }
+  }
+}

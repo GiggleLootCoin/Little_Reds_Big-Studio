@@ -1,0 +1,30 @@
+package com.littleredbigstudio.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Obsidian black & crimson red visual system (zero unnecessary blue/green in primary UI)
+val CrimsonBackground = Color(0xFF0A0404)
+val CrimsonSurface = Color(0xFF130707)
+val CrimsonCard = Color(0xCC1B0A0A)
+val CrimsonCardSolid = Color(0xFF1B0A0A)
+val CrimsonPopover = Color(0xFF150808)
+val CrimsonPrimary = Color(0xFFE11D2E)
+val CrimsonPrimaryDark = Color(0xFF8C101B)
+val CrimsonPrimaryDeep = Color(0xFF3A0C10)
+val CrimsonPrimaryForeground = Color(0xFFFDF5F5)
+val CrimsonSecondary = Color(0xFF281010)
+val CrimsonSecondaryForeground = Color(0xFFF2E1E1)
+val CrimsonMuted = Color(0xFF210D0D)
+val CrimsonMutedForeground = Color(0xFFC4A6A6)
+val CrimsonAccent = Color(0xFF7D161D)
+val CrimsonBorder = Color(0x8080262B)
+val CrimsonBorderSubtle = Color(0x4080262B)
+val CrimsonInput = Color(0xFF2D1415)
+val CrimsonForeground = Color(0xFFF7EFEF)
+val CrimsonDestructive = Color(0xFFFF3B30)
+val CrimsonEmber = Color(0xFFE8642C)
+val CrimsonGold = Color(0xFFE6BE53)
+val CrimsonLove = Color(0xFFEA3F5E)
+// Status highlight uses warm studio gold instead of green to preserve pure black/red identity
+val CrimsonSuccess = Color(0xFFE6BE53)
+val CrimsonLiveDot = Color(0xFFFF2E43)

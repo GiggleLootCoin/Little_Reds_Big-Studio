@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-littlere-f39e71b6-e95f-4344-ba2f-9b9b686bfaf3</string>
+    <string name="recaptcha_site_key" translatable="false">6Le6X1IuAAAAABHX4N8CLUcQ-pYnhivYWJD-iKLy</string>
+</resources>
