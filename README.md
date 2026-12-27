@@ -29,3 +29,15 @@ Native Kotlin + Jetpack Compose Android rebuild of **Little Red's Big Studio** f
 ./gradlew :app:testDebugUnitTest
 ./gradlew :app:assembleDebug
 ```
+
+## Publishing a Signed APK
+
+The **Android APK Release** workflow builds and signs a release APK, then attaches it to a GitHub Release. Before running it, add these repository Actions secrets:
+
+- `ANDROID_RELEASE_KEYSTORE_BASE64`: base64-encoded release keystore
+- `ANDROID_RELEASE_KEYSTORE_PASSWORD`
+- `ANDROID_RELEASE_KEY_ALIAS`
+- `ANDROID_RELEASE_KEY_PASSWORD`
+- `ANDROID_GOOGLE_SERVICES_JSON_BASE64`: base64-encoded `app/google-services.json`
+
+Run the workflow manually with a tag matching `versionName` in `app/build.gradle.kts` (currently `v1.0.0`). The signing key and Firebase configuration are written only to the ephemeral runner and are not committed.
