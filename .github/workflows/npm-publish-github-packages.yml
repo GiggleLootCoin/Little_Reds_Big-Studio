@@ -10,16 +10,29 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      has_package: ${{ steps.package.outputs.has_package }}
     steps:
       - uses: actions/checkout@v4
+      - id: package
+        run: |
+          if [[ -f package.json ]]; then
+            echo "has_package=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_package=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No package.json found; skipping npm package publishing."
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - run: npm ci
+        if: steps.package.outputs.has_package == 'true'
       - run: npm test
+        if: steps.package.outputs.has_package == 'true'
 
   publish-gpr:
     needs: build
+    if: needs.build.outputs.has_package == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
