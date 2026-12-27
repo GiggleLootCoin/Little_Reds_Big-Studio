@@ -41,3 +41,13 @@ twa/twa-init-*
 *.njsproj
 *.sln
 *.sw?
+
+# Gradle
+.gradle/
+**/build/
+local.properties
+
+# Local environment files
+.env
+.env.*
+!.env.example

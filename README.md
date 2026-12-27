@@ -3,7 +3,7 @@
 Native Kotlin + Jetpack Compose Android rebuild of **Little Red's Big Studio** for **Little Red Big Smile (Red)** — built around an obsidian black and crimson red visual system, free-first routing, real Buddy AI reasoning, private knowledge preservation, and self-healing diagnostics.
 
 - **Creator YouTube Channel:** https://m.youtube.com/channel/UCESaIz5i9XJ1pGk7OV_l28g
-- **Package Name:** `com.aistudio.littleredsstudio.lrbskx`
+- **Package Name:** `com.littleredbigstudio`
 - **Target Baseline:** Android 7.0+ (API 24–36), optimized for Samsung Galaxy A12 (SM-A125F, Android 12)
 
 ## Implemented Architecture
