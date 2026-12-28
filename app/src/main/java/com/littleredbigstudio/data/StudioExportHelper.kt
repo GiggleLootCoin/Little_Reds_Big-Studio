@@ -100,7 +100,7 @@ object StudioExportHelper {
         val chooser = Intent.createChooser(intent, "Export $title").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(chooser)
+        runCatching { context.startActivity(chooser) }
     }
 
     /**
@@ -118,6 +118,9 @@ object StudioExportHelper {
         val size = 1024
         val scaled = Bitmap.createScaledBitmap(baseBitmap, size, size, true)
         val out = scaled.copy(Bitmap.Config.ARGB_8888, true)
+        if (scaled !== baseBitmap && scaled !== out) {
+            scaled.recycle()
+        }
         val canvas = Canvas(out)
 
         val cleanTitle = titleText.trim()
@@ -175,23 +178,31 @@ object StudioExportHelper {
         outFile: File,
     ): File? {
         val base = BitmapFactory.decodeFile(version.imagePath) ?: return null
-        val rendered = renderCoverWithTypography(
-            baseBitmap = base,
-            titleText = version.titleOverlay,
-            subtitleText = version.subtitleOverlay,
-            fontStyle = version.fontStyle,
-            textColorHex = version.textColorHex,
-            textPosition = version.textPosition,
-        )
-        outFile.parentFile?.mkdirs()
-        FileOutputStream(outFile).use { fos ->
-            rendered.compress(
-                if (asJpeg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG,
-                95,
-                fos,
+        val rendered = try {
+            renderCoverWithTypography(
+                baseBitmap = base,
+                titleText = version.titleOverlay,
+                subtitleText = version.subtitleOverlay,
+                fontStyle = version.fontStyle,
+                textColorHex = version.textColorHex,
+                textPosition = version.textPosition,
             )
+        } finally {
+            base.recycle()
         }
-        return outFile
+        return try {
+            outFile.parentFile?.mkdirs()
+            FileOutputStream(outFile).use { fos ->
+                rendered.compress(
+                    if (asJpeg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG,
+                    95,
+                    fos,
+                )
+            }
+            outFile
+        } finally {
+            rendered.recycle()
+        }
     }
 
     /**

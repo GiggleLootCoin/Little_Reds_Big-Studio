@@ -41,9 +41,10 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.VolumeOff
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -641,6 +642,16 @@ fun BuddyLiveChatCard(
                     onValueChange = { input = it },
                     placeholder = { Text(if (searchMode) "Research with Buddy…" else "Talk to Buddy…", style = MaterialTheme.typography.bodyMedium) },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(
+                        onSend = {
+                            if (input.isNotBlank() && !uiState.chatBusy) {
+                                val txt = input
+                                input = ""
+                                viewModel.sendChatMessage(txt, forceWebSearch = searchMode)
+                            }
+                        },
+                    ),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
                         unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,

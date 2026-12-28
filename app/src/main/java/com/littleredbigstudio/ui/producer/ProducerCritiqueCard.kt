@@ -15,10 +15,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -184,7 +184,7 @@ fun ProducerCritiqueCard(
                 val icon = when (item.severity) {
                     "HIGH" -> Icons.Filled.Warning
                     "WIN" -> Icons.Filled.CheckCircle
-                    else -> Icons.Filled.TrendingUp
+                    else -> Icons.AutoMirrored.Filled.TrendingUp
                 }
                 Surface(
                     shape = RoundedCornerShape(14.dp),

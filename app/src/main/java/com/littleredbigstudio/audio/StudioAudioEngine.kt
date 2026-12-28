@@ -219,14 +219,18 @@ object StudioAudioEngine {
                     if (!inputDone) {
                         val inIndex = codec.dequeueInputBuffer(10_000L)
                         if (inIndex >= 0) {
-                            val inBuf = codec.getInputBuffer(inIndex)!!
-                            val sampleSize = extractor.readSampleData(inBuf, 0)
-                            if (sampleSize < 0) {
-                                codec.queueInputBuffer(inIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                                inputDone = true
+                            val inBuf = codec.getInputBuffer(inIndex)
+                            if (inBuf != null) {
+                                val sampleSize = extractor.readSampleData(inBuf, 0)
+                                if (sampleSize < 0) {
+                                    codec.queueInputBuffer(inIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                    inputDone = true
+                                } else {
+                                    codec.queueInputBuffer(inIndex, 0, sampleSize, extractor.sampleTime, 0)
+                                    extractor.advance()
+                                }
                             } else {
-                                codec.queueInputBuffer(inIndex, 0, sampleSize, extractor.sampleTime, 0)
-                                extractor.advance()
+                                codec.queueInputBuffer(inIndex, 0, 0, 0L, 0)
                             }
                         }
                     }
@@ -1457,22 +1461,26 @@ object StudioAudioEngine {
                 if (!inputDone) {
                     val inIdx = codec.dequeueInputBuffer(10_000L)
                     if (inIdx >= 0) {
-                        val inBuf = codec.getInputBuffer(inIdx)!!
-                        inBuf.clear()
-                        if (samplePos >= totalSamples) {
-                            codec.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                            inputDone = true
-                        } else {
-                            val maxSamplesPerBuf = inBuf.remaining() / 2
-                            val count = min(maxSamplesPerBuf, totalSamples - samplePos)
-                            val ptsUs = ((samplePos / 2.0) / sampleRateHz * 1_000_000.0).toLong()
-                            for (i in 0 until count) {
-                                val v = (interleavedStereo[samplePos + i].coerceIn(-1f, 1f) * 32767f).toInt().toShort()
-                                inBuf.put((v.toInt() and 0xFF).toByte())
-                                inBuf.put(((v.toInt() shr 8) and 0xFF).toByte())
+                        val inBuf = codec.getInputBuffer(inIdx)
+                        if (inBuf != null) {
+                            inBuf.clear()
+                            if (samplePos >= totalSamples) {
+                                codec.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                inputDone = true
+                            } else {
+                                val maxSamplesPerBuf = inBuf.remaining() / 2
+                                val count = min(maxSamplesPerBuf, totalSamples - samplePos)
+                                val ptsUs = ((samplePos / 2.0) / sampleRateHz * 1_000_000.0).toLong()
+                                for (i in 0 until count) {
+                                    val v = (interleavedStereo[samplePos + i].coerceIn(-1f, 1f) * 32767f).toInt().toShort()
+                                    inBuf.put((v.toInt() and 0xFF).toByte())
+                                    inBuf.put(((v.toInt() shr 8) and 0xFF).toByte())
+                                }
+                                samplePos += count
+                                codec.queueInputBuffer(inIdx, 0, count * 2, ptsUs, 0)
                             }
-                            samplePos += count
-                            codec.queueInputBuffer(inIdx, 0, count * 2, ptsUs, 0)
+                        } else {
+                            codec.queueInputBuffer(inIdx, 0, 0, 0L, 0)
                         }
                     }
                 }
@@ -1565,12 +1573,18 @@ object StudioAudioEngine {
                 return false
             }
             outWavFile.parentFile?.mkdirs()
+            val started = runCatching { recorder.startRecording() }
+            if (started.isFailure) {
+                runCatching { recorder.release() }
+                onError("Microphone is busy or unavailable on this device.")
+                return false
+            }
             recording = true
-            recorder.startRecording()
             thread = Thread {
-                val pcmOut = BufferedOutputStream(FileOutputStream(outWavFile))
+                var pcmOut: BufferedOutputStream? = null
                 var totalBytes = 0
                 try {
+                    pcmOut = BufferedOutputStream(FileOutputStream(outWavFile))
                     // Placeholder 44-byte WAV header
                     pcmOut.write(ByteArray(44))
                     val buf = ShortArray(2048)
@@ -1596,8 +1610,8 @@ object StudioAudioEngine {
                 } catch (e: Exception) {
                     onError(e.localizedMessage ?: "Recording interrupted.")
                 } finally {
-                    runCatching { pcmOut.flush() }
-                    runCatching { pcmOut.close() }
+                    runCatching { pcmOut?.flush() }
+                    runCatching { pcmOut?.close() }
                     runCatching { recorder.stop() }
                     runCatching { recorder.release() }
                     // Patch exact WAV header lengths

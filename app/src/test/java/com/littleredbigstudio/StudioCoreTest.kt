@@ -5,6 +5,7 @@ import com.littleredbigstudio.brain.OwnerPinSecurity
 import com.littleredbigstudio.brain.RedThinkingEngine
 import com.littleredbigstudio.brain.SelfHealingCoordinator
 import com.littleredbigstudio.brain.SystemHealthMonitor
+import com.littleredbigstudio.data.BuddyAiRepository
 import com.littleredbigstudio.data.BuddyVoiceManager
 import com.littleredbigstudio.data.FreeOpenSourceAiClient
 import com.littleredbigstudio.data.StudioRepository
@@ -12,6 +13,7 @@ import com.littleredbigstudio.data.WebResearchRepository
 import com.littleredbigstudio.model.BuddyCatalog
 import com.littleredbigstudio.model.MixSnapshot
 import com.littleredbigstudio.model.ProjectBackupEnvelope
+import com.littleredbigstudio.model.SongCreationSpec
 import com.littleredbigstudio.model.StationItem
 import com.littleredbigstudio.model.StudioPersistedState
 import com.littleredbigstudio.model.StudioProject
@@ -249,5 +251,35 @@ class StudioCoreTest {
             "Expected verified provider, got ${reply.provider}",
             reply.provider in setOf("pollinations", "mlvoca"),
         )
+    }
+
+    @Test
+    fun buddyAiRepositoryFallsBackSilentlyWhenFirebaseUnavailable() = runTest {
+        val monitor = SystemHealthMonitor()
+        val coordinator = SelfHealingCoordinator(monitor)
+        val repo = BuddyAiRepository(monitor, coordinator)
+
+        var streamed = ""
+        val chatResult = repo.streamChatReply(
+            systemInstruction = "You are Buddy, the studio companion.",
+            history = emptyList(),
+            userMessage = "Hello Buddy, can you hear me now? Reply in one short sentence.",
+            researchSources = emptyList(),
+            attachedImages = emptyList(),
+            onChunk = { streamed = it },
+        )
+        assertTrue("Expected non-blank fallback chat reply", chatResult.text.isNotBlank())
+        assertTrue("Expected streaming callback to receive reply", streamed.isNotBlank())
+        assertTrue("Expected usedFallback=true when Firebase is absent", chatResult.usedFallback)
+        assertEquals(CircuitState.CLOSED, coordinator.circuitStateOf("buddy_ai"))
+
+        val concept = repo.generateSongConcept(
+            systemInstruction = "You are Buddy, a songwriter.",
+            spec = SongCreationSpec(genre = "Pop", mood = "Hopeful", bpm = 110),
+            existingBrief = "Rising stronger in crimson neon light",
+            existingTitles = emptyList(),
+        )
+        assertTrue("Expected non-blank song concept lyrics", concept.lyrics.isNotBlank())
+        assertTrue("Expected non-blank song title", concept.title.isNotBlank())
     }
 }

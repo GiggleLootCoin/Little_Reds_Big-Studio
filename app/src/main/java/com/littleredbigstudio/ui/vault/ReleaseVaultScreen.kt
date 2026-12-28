@@ -105,8 +105,9 @@ fun ReleaseVaultScreen(
 
     val splits = remember(cert?.id) {
         mutableStateListOf<CollaboratorSplit>().apply {
-            if (!cert?.splits.isNullOrEmpty()) {
-                addAll(cert!!.splits)
+            val existingSplits = cert?.splits
+            if (!existingSplits.isNullOrEmpty()) {
+                addAll(existingSplits)
             } else {
                 add(
                     CollaboratorSplit(

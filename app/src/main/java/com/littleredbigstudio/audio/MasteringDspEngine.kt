@@ -105,7 +105,7 @@ object MasteringDspEngine {
             bypassed -> "A/B BYPASS ACTIVE — hearing dry unmastered signal"
             else -> buildString {
                 append("LIVE DSP ACTIVE")
-                if (equalizer != null) append(" · ${equalizer!!.numberOfBands}-band EQ")
+                equalizer?.let { append(" · ${it.numberOfBands}-band EQ") }
                 if (bassBoost != null) append(" · Warmth Boost")
                 if (loudness != null) append(" · Loudness")
             }

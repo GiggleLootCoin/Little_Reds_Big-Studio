@@ -337,15 +337,15 @@ class BuddyVoiceManager(
     }
 
     private fun localeFor(language: String): Locale = when (language) {
-        "Spanish" -> Locale("es", "ES")
+        "Spanish" -> Locale.forLanguageTag("es-ES")
         "French" -> Locale.FRANCE
         "German" -> Locale.GERMANY
         "Italian" -> Locale.ITALY
-        "Portuguese" -> Locale("pt", "BR")
+        "Portuguese" -> Locale.forLanguageTag("pt-BR")
         "Chinese" -> Locale.CHINESE
         "Japanese" -> Locale.JAPANESE
         "Korean" -> Locale.KOREAN
-        "Russian" -> Locale("ru", "RU")
+        "Russian" -> Locale.forLanguageTag("ru-RU")
         else -> Locale.US
     }
 

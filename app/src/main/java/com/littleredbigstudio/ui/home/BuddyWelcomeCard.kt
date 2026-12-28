@@ -212,7 +212,7 @@ fun BuddyWelcomeCard(
                                 color = Color.White.copy(alpha = 0.84f),
                             )
                         }
-                        StudioLogoImage(compact = true, modifier = Modifier.width(82.dp))
+                        StudioLogoImage(compact = true, modifier = Modifier.width(96.dp))
                     }
                 }
 

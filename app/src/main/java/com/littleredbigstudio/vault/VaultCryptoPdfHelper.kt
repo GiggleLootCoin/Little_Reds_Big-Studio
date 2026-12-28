@@ -183,14 +183,28 @@ object VaultCryptoPdfHelper {
 
         val safeTitle = project.title.ifBlank { project.name }
             .replace(Regex("[^a-zA-Z0-9_-]"), "_").take(32).ifBlank { "master" }
-        val outFile = File(context.cacheDir, "vault_certificate_${safeTitle}.pdf")
-        FileOutputStream(outFile).use { pdf.writeTo(it) }
-        pdf.close()
+        val shareDir = File(context.cacheDir, "share_exports").apply { mkdirs() }
+        val outFile = File(shareDir, "vault_certificate_${safeTitle}.pdf")
+        try {
+            FileOutputStream(outFile).use { pdf.writeTo(it) }
+        } finally {
+            pdf.close()
+        }
         return outFile
     }
 
     fun sharePdf(context: Context, pdfFile: File, title: String) {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdfFile)
+        val shareDir = File(context.cacheDir, "share_exports").apply { mkdirs() }
+        val shareableFile = if (pdfFile.parentFile?.canonicalPath == shareDir.canonicalPath) {
+            pdfFile
+        } else {
+            File(shareDir, pdfFile.name).also { target ->
+                if (target.absolutePath != pdfFile.absolutePath) {
+                    pdfFile.copyTo(target, overwrite = true)
+                }
+            }
+        }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", shareableFile)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "application/pdf"
             putExtra(Intent.EXTRA_SUBJECT, "Authorship Certificate — $title")
@@ -201,6 +215,6 @@ object VaultCryptoPdfHelper {
         val chooser = Intent.createChooser(intent, "Share Vault Certificate PDF").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(chooser)
+        runCatching { context.startActivity(chooser) }
     }
 }

@@ -248,8 +248,8 @@ object StudioVideoExporter {
                 drainEncoder(endOfStream = true)
             }
 
-            if (muxerStarted && muxerAudioTrack >= 0 && audioExtractor != null && audioSourceTrackIdx >= 0) {
-                val ext = audioExtractor!!
+            val ext = audioExtractor
+            if (muxerStarted && muxerAudioTrack >= 0 && ext != null && audioSourceTrackIdx >= 0) {
                 val audioBuf = ByteBuffer.allocate(64 * 1024)
                 val audioInfo = MediaCodec.BufferInfo()
                 while (true) {

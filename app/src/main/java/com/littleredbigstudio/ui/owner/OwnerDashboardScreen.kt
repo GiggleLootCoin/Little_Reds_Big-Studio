@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.ContentCopy
@@ -39,7 +40,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.UploadFile
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -377,7 +377,7 @@ fun OwnerDashboardScreen(
                     val worker = uiState.studio.ownerWorkerConfig
                     GlassCard(borderColor = CrimsonGold.copy(alpha = 0.45f)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = CrimsonGold)
+                            Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = CrimsonGold)
                             Text("Private Buddy Default Voice Model", style = MaterialTheme.typography.titleMedium)
                         }
                         Spacer(Modifier.height(6.dp))
@@ -481,7 +481,7 @@ fun OwnerDashboardScreen(
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                         StudioGhostButton(
                                             text = "Run Test Speech",
-                                            icon = Icons.Filled.VolumeUp,
+                                            icon = Icons.AutoMirrored.Filled.VolumeUp,
                                             onClick = viewModel::runOwnerModelTestSpeech,
                                             modifier = Modifier.weight(1f).testTag("owner_test_model_button"),
                                         )

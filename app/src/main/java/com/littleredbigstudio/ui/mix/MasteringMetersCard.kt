@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Icon
@@ -123,7 +123,7 @@ fun MasteringMetersCard(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             StudioGhostButton(
                 text = if (meters.bypassed) "A/B: DRY (BYPASSED)" else "A/B: MASTERED",
-                icon = Icons.Filled.CompareArrows,
+                icon = Icons.AutoMirrored.Filled.CompareArrows,
                 onClick = {
                     StudioHaptics.detentTick(view, context)
                     onToggleBypass()

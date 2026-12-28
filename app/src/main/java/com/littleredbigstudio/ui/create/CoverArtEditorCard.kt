@@ -117,14 +117,18 @@ fun CoverArtEditorCard(
     ) {
         val cv = activeCover ?: return@remember null
         val base = BitmapFactory.decodeFile(cv.imagePath) ?: return@remember null
-        StudioExportHelper.renderCoverWithTypography(
-            baseBitmap = base,
-            titleText = cv.titleOverlay,
-            subtitleText = cv.subtitleOverlay,
-            fontStyle = cv.fontStyle,
-            textColorHex = cv.textColorHex,
-            textPosition = cv.textPosition,
-        ).asImageBitmap()
+        try {
+            StudioExportHelper.renderCoverWithTypography(
+                baseBitmap = base,
+                titleText = cv.titleOverlay,
+                subtitleText = cv.subtitleOverlay,
+                fontStyle = cv.fontStyle,
+                textColorHex = cv.textColorHex,
+                textPosition = cv.textPosition,
+            ).asImageBitmap()
+        } finally {
+            base.recycle()
+        }
     }
 
     GlassCard(

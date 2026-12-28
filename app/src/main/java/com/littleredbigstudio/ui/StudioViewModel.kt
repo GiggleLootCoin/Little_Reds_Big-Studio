@@ -484,9 +484,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun previewBuddyVoice() {
         val studio = _uiState.value.studio
         val ownerModel = studio.ownerBuddyModel
-        val hasTrainedDefault = ownerModel != null && ownerModel.validated && ownerModel.activeDefault
-        val sample = if (hasTrainedDefault) {
-            "Hi, I'm Buddy inside Little Red's Big Studio. Your approved ${ownerModel!!.displayName} model is set as my default studio voice across chat, explanations, and creative guidance."
+        val approvedModel = ownerModel?.takeIf { it.validated && it.activeDefault }
+        val sample = if (approvedModel != null) {
+            "Hi, I'm Buddy inside Little Red's Big Studio. Your approved ${approvedModel.displayName} model is set as my default studio voice across chat, explanations, and creative guidance."
         } else {
             "Hi, I'm Buddy inside Little Red's Big Studio. Buddy is set as your default studio voice. " +
                 "This preview currently uses Android speech fallback until your trained private voice model and HTTPS worker are connected."
@@ -494,8 +494,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         speakText(sample)
         _uiState.update {
             it.copy(
-                chatStatus = if (hasTrainedDefault) {
-                    "Playing Buddy default voice (${ownerModel!!.displayName})."
+                chatStatus = if (approvedModel != null) {
+                    "Playing Buddy default voice (${approvedModel.displayName})."
                 } else {
                     "Playing complete preview (Emergency Device TTS fallback tuned for ${studio.voiceProfile.speakerId})."
                 },
@@ -2430,6 +2430,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     updateJobProgress(jobId, 0.45f, "Reusing cached stems cleanly…")
                 }
 
+                val resolvedInstFile = instFile ?: throw IllegalStateException("Instrumental stem missing.")
+                val resolvedVoxFile = voxFile ?: throw IllegalStateException("Vocal stem missing.")
+
                 // Stage 2: Voice conversion (Worker RVC > Overdub > Applio Pre-Clean + DSP Pitch)
                 updateJobProgress(jobId, 0.62f, "Applying vocal conversion (${settings.pitchMethod} / ${settings.embedder})…")
                 val convertedFile = File(outDir, "converted_vocals.wav")
@@ -2442,7 +2445,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
                 val remoteConv = if (canCallRvcWorker) {
                     rvcWorkerClient.convertVocalsViaWorker(
-                        isolatedVocalFile = voxFile!!,
+                        isolatedVocalFile = resolvedVoxFile,
                         modelFile = modelFile,
                         indexFile = indexFile,
                         referenceSampleFile = refFile,
@@ -2459,7 +2462,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 } else {
                     val overdub = session.cachedOverdubVocalPath?.let(::File)?.takeIf { it.exists() }
                     withContext(Dispatchers.IO) {
-                        val srcToPolish = overdub ?: voxFile!!
+                        val srcToPolish = overdub ?: resolvedVoxFile
                         val voxPcm = StudioAudioEngine.decodeAudioToPcm(app, Uri.fromFile(srcToPolish).toString(), maxSeconds = 480)
                         val polished = StudioAudioEngine.processVocalDsp(
                             samples = voxPcm.samples,
@@ -2517,7 +2520,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 val finalMixWav = File(outDir, "final_mix.wav")
                 val finalMixM4a = if (settings.outputFormat == "M4A_AAC") File(outDir, "final_mix.m4a") else null
                 val clips = listOf(
-                    MixTimelineClip("clip_inst", "INSTRUMENTAL", "Instrumental", Uri.fromFile(instFile!!).toString()),
+                    MixTimelineClip("clip_inst", "INSTRUMENTAL", "Instrumental", Uri.fromFile(resolvedInstFile).toString()),
                     MixTimelineClip("clip_vox", "VOCAL", "Lead Vocal", Uri.fromFile(convertedFile).toString()),
                 )
                 val renderRes = withContext(Dispatchers.IO) {
@@ -2539,8 +2542,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         },
                         myVoiceSession = cur.myVoiceSession.copy(
                             cachedSourceSongHash = cacheKey,
-                            cachedInstrumentalPath = instFile.absolutePath,
-                            cachedOriginalVocalsPath = voxFile!!.absolutePath,
+                            cachedInstrumentalPath = resolvedInstFile.absolutePath,
+                            cachedOriginalVocalsPath = resolvedVoxFile.absolutePath,
                             cachedConvertedVocalsPath = convertedFile.absolutePath,
                             cachedFinalMixPath = renderRes.wavFile.absolutePath,
                             cachedDrumsPath = drumsPath,

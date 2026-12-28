@@ -157,9 +157,15 @@ class BuddyAiRepository(
         return false
     }
 
+    private fun logWarn(msg: String, tr: Throwable? = null) {
+        runCatching {
+            if (tr != null) Log.w(TAG, msg, tr) else Log.w(TAG, msg)
+        }
+    }
+
     private suspend fun <T> runWithFallback(
-        primary: GenerativeModel,
-        fallback: GenerativeModel,
+        primaryFactory: () -> GenerativeModel,
+        fallbackFactory: () -> GenerativeModel,
         block: suspend (GenerativeModel, String, Boolean) -> T,
     ): T {
         if (!coordinator.canAttempt("buddy_ai")) {
@@ -167,6 +173,7 @@ class BuddyAiRepository(
         }
         val started = System.currentTimeMillis()
         try {
+            val primary = primaryFactory()
             val out = withTimeout(PRIMARY_TIMEOUT_MS) {
                 block(primary, PRIMARY_MODEL_NAME, false)
             }
@@ -174,7 +181,7 @@ class BuddyAiRepository(
             return out
         } catch (e: TimeoutCancellationException) {
             currentCoroutineContext().ensureActive()
-            Log.w(TAG, "Primary model timed out after ${PRIMARY_TIMEOUT_MS}ms; failing over to $FALLBACK_MODEL_NAME", e)
+            logWarn("Primary model timed out after ${PRIMARY_TIMEOUT_MS}ms; failing over to $FALLBACK_MODEL_NAME", e)
             healthMonitor.logEvent("buddy_ai", "HEAL", "Primary timed out; failing over to $FALLBACK_MODEL_NAME")
         } catch (e: CancellationException) {
             throw e
@@ -183,7 +190,7 @@ class BuddyAiRepository(
                 coordinator.recordFailure("buddy_ai", e.localizedMessage ?: "Non-transient AI error")
                 throw e
             }
-            Log.w(TAG, "Primary model transient failure; failing over to $FALLBACK_MODEL_NAME", e)
+            logWarn("Primary model transient failure; failing over to $FALLBACK_MODEL_NAME", e)
             healthMonitor.logEvent("buddy_ai", "HEAL", "Transient primary error; failing over to $FALLBACK_MODEL_NAME")
         }
 
@@ -191,6 +198,7 @@ class BuddyAiRepository(
             throw IllegalStateException("Fallback route blocked by policy.")
         }
         return try {
+            val fallback = fallbackFactory()
             val out = withTimeout(FALLBACK_TIMEOUT_MS) {
                 block(fallback, FALLBACK_MODEL_NAME, true)
             }
@@ -215,8 +223,8 @@ class BuddyAiRepository(
      * quota, timeout, 404, or open circuit breaker).
      */
     private suspend fun runTextWithOpenSourceFallback(
-        primary: GenerativeModel,
-        fallback: GenerativeModel,
+        primaryFactory: () -> GenerativeModel,
+        fallbackFactory: () -> GenerativeModel,
         systemInstruction: String,
         history: List<FreeAiMessage> = emptyList(),
         userPrompt: String,
@@ -226,17 +234,17 @@ class BuddyAiRepository(
     ): BuddyAiResult {
         val started = System.currentTimeMillis()
         try {
-            return runWithFallback(primary, fallback, geminiBlock)
+            return runWithFallback(primaryFactory, fallbackFactory, geminiBlock)
         } catch (e: CancellationException) {
             if (e is TimeoutCancellationException) {
                 currentCoroutineContext().ensureActive()
             } else {
                 throw e
             }
-            Log.w(TAG, "Gemini timed out; silently switching to free open-source fallback", e)
+            logWarn("Gemini timed out; silently switching to free open-source fallback", e)
             healthMonitor.logEvent("buddy_ai", "HEAL", "Gemini timed out; switching silently to free open-source AI fallback.")
         } catch (e: Exception) {
-            Log.w(TAG, "Gemini unavailable (${e.localizedMessage}); silently switching to free open-source fallback", e)
+            logWarn("Gemini unavailable (${e.localizedMessage}); silently switching to free open-source fallback", e)
             healthMonitor.logEvent("buddy_ai", "HEAL", "Gemini unavailable; switching silently to free open-source AI fallback.")
         }
 
@@ -280,9 +288,6 @@ class BuddyAiRepository(
         attachedImages: List<Bitmap>,
         onChunk: (String) -> Unit,
     ): BuddyAiResult {
-        val primary = buildTextModel(PRIMARY_MODEL_NAME, ThinkingLevel.LOW, systemInstruction)
-        val fallback = buildTextModel(FALLBACK_MODEL_NAME, ThinkingLevel.MINIMAL, systemInstruction)
-
         val chatHistory: List<Content> = history
             .filterNot { it.isError }
             .takeLast(12)
@@ -321,8 +326,8 @@ class BuddyAiRepository(
             }
 
         return runTextWithOpenSourceFallback(
-            primary = primary,
-            fallback = fallback,
+            primaryFactory = { buildTextModel(PRIMARY_MODEL_NAME, ThinkingLevel.LOW, systemInstruction) },
+            fallbackFactory = { buildTextModel(FALLBACK_MODEL_NAME, ThinkingLevel.MINIMAL, systemInstruction) },
             systemInstruction = systemInstruction,
             history = freeHistory,
             userPrompt = groundedPrompt,
@@ -353,9 +358,6 @@ class BuddyAiRepository(
         durationHintSeconds: Int?,
         onChunk: (String) -> Unit,
     ): BuddyAiResult {
-        val primary = buildTextModel(PRIMARY_MODEL_NAME, ThinkingLevel.LOW, systemInstruction)
-        val fallback = buildTextModel(FALLBACK_MODEL_NAME, ThinkingLevel.MINIMAL, systemInstruction)
-
         val prompt = buildString {
             appendLine("Write complete, original, emotionally resonant song lyrics for the creator.")
             if (title.isNotBlank()) appendLine("Working title: $title")
@@ -367,8 +369,8 @@ class BuddyAiRepository(
         }
 
         return runTextWithOpenSourceFallback(
-            primary = primary,
-            fallback = fallback,
+            primaryFactory = { buildTextModel(PRIMARY_MODEL_NAME, ThinkingLevel.LOW, systemInstruction) },
+            fallbackFactory = { buildTextModel(FALLBACK_MODEL_NAME, ThinkingLevel.MINIMAL, systemInstruction) },
             systemInstruction = systemInstruction,
             userPrompt = prompt,
             jsonMode = false,
@@ -397,8 +399,6 @@ class BuddyAiRepository(
         aspectRatio: String,
     ): List<StoryboardScene> {
         val maxTokens = if (sceneCount > 12) 8192 else 4096
-        val primary = buildJsonModel(PRIMARY_MODEL_NAME, ThinkingLevel.LOW, storyboardSchema, maxTokens, systemInstruction)
-        val fallback = buildJsonModel(FALLBACK_MODEL_NAME, ThinkingLevel.MINIMAL, storyboardSchema, maxTokens, systemInstruction)
 
         val prompt = buildString {
             appendLine("Create a $sceneCount-scene music video storyboard in aspect ratio $aspectRatio.")
@@ -412,8 +412,8 @@ class BuddyAiRepository(
         }
 
         val result = runTextWithOpenSourceFallback(
-            primary = primary,
-            fallback = fallback,
+            primaryFactory = { buildJsonModel(PRIMARY_MODEL_NAME, ThinkingLevel.LOW, storyboardSchema, maxTokens, systemInstruction) },
+            fallbackFactory = { buildJsonModel(FALLBACK_MODEL_NAME, ThinkingLevel.MINIMAL, storyboardSchema, maxTokens, systemInstruction) },
             systemInstruction = systemInstruction,
             userPrompt = "$prompt\nJSON shape: {\"scenes\":[{\"number\":1,\"timestampLabel\":\"0:00-0:10\",\"shotType\":\"wide shot\",\"action\":\"...\",\"lighting\":\"obsidian black with crimson key light\",\"videoPrompt\":\"...\"}]}",
             jsonMode = true,
@@ -475,9 +475,6 @@ class BuddyAiRepository(
         brief: String,
         lyrics: String,
     ): YouTubePrepState {
-        val primary = buildJsonModel(PRIMARY_MODEL_NAME, ThinkingLevel.LOW, youtubeSchema, 4096, systemInstruction)
-        val fallback = buildJsonModel(FALLBACK_MODEL_NAME, ThinkingLevel.MINIMAL, youtubeSchema, 4096, systemInstruction)
-
         val prompt = buildString {
             appendLine("Generate a complete YouTube Partner Programme release kit for the creator.")
             appendLine("Track / video title: ${trackTitle.ifBlank { "New Release" }}")
@@ -487,8 +484,8 @@ class BuddyAiRepository(
         }
 
         val result = runTextWithOpenSourceFallback(
-            primary = primary,
-            fallback = fallback,
+            primaryFactory = { buildJsonModel(PRIMARY_MODEL_NAME, ThinkingLevel.LOW, youtubeSchema, 4096, systemInstruction) },
+            fallbackFactory = { buildJsonModel(FALLBACK_MODEL_NAME, ThinkingLevel.MINIMAL, youtubeSchema, 4096, systemInstruction) },
             systemInstruction = systemInstruction,
             userPrompt = "$prompt\nJSON shape: {\"videoTitle\":\"...\",\"description\":\"...\",\"tags\":\"...\",\"hookScript\":\"...\",\"thumbnailBrief\":\"...\"}",
             jsonMode = true,
@@ -549,9 +546,6 @@ class BuddyAiRepository(
         existingBrief: String,
         existingTitles: List<String>,
     ): GeneratedSongConcept {
-        val primary = buildJsonModel(PRIMARY_MODEL_NAME, ThinkingLevel.LOW, songConceptSchema, 6144, systemInstruction)
-        val fallback = buildJsonModel(FALLBACK_MODEL_NAME, ThinkingLevel.MINIMAL, songConceptSchema, 6144, systemInstruction)
-
         val avoidedTitles = existingTitles.filter { it.isNotBlank() }.distinct().take(12)
         val prompt = buildString {
             appendLine("Create an original complete song concept for an independent music creator.")
@@ -579,8 +573,8 @@ class BuddyAiRepository(
         }
 
         val result = runTextWithOpenSourceFallback(
-            primary = primary,
-            fallback = fallback,
+            primaryFactory = { buildJsonModel(PRIMARY_MODEL_NAME, ThinkingLevel.LOW, songConceptSchema, 6144, systemInstruction) },
+            fallbackFactory = { buildJsonModel(FALLBACK_MODEL_NAME, ThinkingLevel.MINIMAL, songConceptSchema, 6144, systemInstruction) },
             systemInstruction = systemInstruction,
             userPrompt = "$prompt\nJSON shape: {\"title\":\"...\",\"brief\":\"...\",\"lyrics\":\"...\",\"coverPrompt\":\"...\"}",
             jsonMode = true,
@@ -628,8 +622,6 @@ class BuddyAiRepository(
         fullLyrics: String,
         brief: String,
     ): BuddyAiResult {
-        val primary = buildTextModel(PRIMARY_MODEL_NAME, ThinkingLevel.LOW, systemInstruction)
-        val fallback = buildTextModel(FALLBACK_MODEL_NAME, ThinkingLevel.MINIMAL, systemInstruction)
         val prompt = buildString {
             appendLine("Write a fresh, stronger alternative for ONLY the [$sectionName] section of this ${spec.genre} (${spec.mood}, ${spec.bpm} BPM, ${spec.vocalStyle}) track.")
             if (brief.isNotBlank()) appendLine("Brief: $brief")
@@ -638,8 +630,8 @@ class BuddyAiRepository(
             appendLine("Return ONLY the replacement [$sectionName] block starting with [$sectionName].")
         }
         return runTextWithOpenSourceFallback(
-            primary = primary,
-            fallback = fallback,
+            primaryFactory = { buildTextModel(PRIMARY_MODEL_NAME, ThinkingLevel.LOW, systemInstruction) },
+            fallbackFactory = { buildTextModel(FALLBACK_MODEL_NAME, ThinkingLevel.MINIMAL, systemInstruction) },
             systemInstruction = systemInstruction,
             userPrompt = prompt,
             jsonMode = false,
@@ -664,8 +656,6 @@ class BuddyAiRepository(
         existingLyrics: String,
         brief: String,
     ): BuddyAiResult {
-        val primary = buildTextModel(PRIMARY_MODEL_NAME, ThinkingLevel.LOW, systemInstruction)
-        val fallback = buildTextModel(FALLBACK_MODEL_NAME, ThinkingLevel.MINIMAL, systemInstruction)
         val prompt = buildString {
             appendLine("Extend this existing song seamlessly (${spec.genre}, ${spec.mood}, ${spec.musicalKey}, ${spec.timeSignature}, ${spec.bpm} BPM).")
             if (spec.excludeStyles.isNotBlank()) appendLine("Exclude styles: ${spec.excludeStyles}")
@@ -675,8 +665,8 @@ class BuddyAiRepository(
             appendLine("Write ONLY the continuation starting cleanly with [Verse 3] or [Bridge Switch], then [Final Chorus] and [Extended Outro] that elevate the climax.")
         }
         return runTextWithOpenSourceFallback(
-            primary = primary,
-            fallback = fallback,
+            primaryFactory = { buildTextModel(PRIMARY_MODEL_NAME, ThinkingLevel.LOW, systemInstruction) },
+            fallbackFactory = { buildTextModel(FALLBACK_MODEL_NAME, ThinkingLevel.MINIMAL, systemInstruction) },
             systemInstruction = systemInstruction,
             userPrompt = prompt,
             jsonMode = false,
@@ -700,13 +690,6 @@ class BuddyAiRepository(
         lyricsOrBrief: String,
         visualDirection: String,
     ): Bitmap {
-        val model = Firebase.ai.generativeModel(
-            modelName = IMAGE_MODEL_NAME,
-            generationConfig = generationConfig {
-                // Omitting imageConfig uses the default square 1:1 1K resolution reliably across SDK versions
-                responseModalities = listOf(ResponseModality.IMAGE)
-            },
-        )
         val prompt = buildString {
             appendLine("Square vinyl album cover artwork with NO embedded text, NO typography, NO letters, and NO watermarks.")
             appendLine("Theme & title inspiration: ${title.ifBlank { "Obsidian Crimson Anthem" }}.")
@@ -714,6 +697,13 @@ class BuddyAiRepository(
             appendLine("Art direction: ${visualDirection.ifBlank { "Deep obsidian black, glossy ruby crimson rim lighting, subtle warm gold accents, dramatic photographic realism" }}.")
         }
         try {
+            val model = Firebase.ai.generativeModel(
+                modelName = IMAGE_MODEL_NAME,
+                generationConfig = generationConfig {
+                    // Omitting imageConfig uses the default square 1:1 1K resolution reliably across SDK versions
+                    responseModalities = listOf(ResponseModality.IMAGE)
+                },
+            )
             val response = withTimeout(IMAGE_TIMEOUT_MS) {
                 model.generateContent(prompt)
             }
@@ -732,7 +722,7 @@ class BuddyAiRepository(
             }
             healthMonitor.logEvent("buddy_image", "HEAL", "Gemini cover timed out; switching to free image fallback.")
         } catch (e: Exception) {
-            Log.w(TAG, "Gemini cover unavailable; using free open-source image fallback", e)
+            logWarn("Gemini cover unavailable; using free open-source image fallback", e)
             healthMonitor.logEvent("buddy_image", "HEAL", "Gemini cover unavailable; switching to free image fallback.")
         }
         val fallbackPrompt = "Square vinyl album cover art, no text, no letters, no watermark. " +
@@ -750,19 +740,19 @@ class BuddyAiRepository(
         sourceBitmap: Bitmap,
         editInstruction: String,
     ): Bitmap {
-        val model = Firebase.ai.generativeModel(
-            modelName = IMAGE_MODEL_NAME,
-            generationConfig = generationConfig {
-                responseModalities = listOf(ResponseModality.IMAGE)
-            },
-        )
-        val inputContent = content {
-            image(sourceBitmap)
-            text(
-                "Edit this album cover artwork without adding any text or letters: ${editInstruction.trim().ifBlank { "Enhance obsidian crimson dramatic lighting and ruby depth" }}. Keep a cohesive square 1:1 album cover composition.",
-            )
-        }
         try {
+            val model = Firebase.ai.generativeModel(
+                modelName = IMAGE_MODEL_NAME,
+                generationConfig = generationConfig {
+                    responseModalities = listOf(ResponseModality.IMAGE)
+                },
+            )
+            val inputContent = content {
+                image(sourceBitmap)
+                text(
+                    "Edit this album cover artwork without adding any text or letters: ${editInstruction.trim().ifBlank { "Enhance obsidian crimson dramatic lighting and ruby depth" }}. Keep a cohesive square 1:1 album cover composition.",
+                )
+            }
             val response = withTimeout(IMAGE_TIMEOUT_MS) {
                 model.generateContent(inputContent)
             }
@@ -781,7 +771,7 @@ class BuddyAiRepository(
             }
             healthMonitor.logEvent("buddy_image", "HEAL", "Gemini remix timed out; switching to free image fallback.")
         } catch (e: Exception) {
-            Log.w(TAG, "Gemini remix unavailable; using free open-source image fallback", e)
+            logWarn("Gemini remix unavailable; using free open-source image fallback", e)
             healthMonitor.logEvent("buddy_image", "HEAL", "Gemini remix unavailable; switching to free image fallback.")
         }
         val fallbackPrompt = "Square 1:1 vinyl album cover artwork, no text, no letters, dramatic obsidian black and ruby crimson lighting. ${editInstruction.trim().ifBlank { "Enhanced ruby depth and warm gold highlights" }}"
@@ -803,29 +793,29 @@ class BuddyAiRepository(
         val mod = com.littleredbigstudio.brain.ContentModeration.checkVisualPrompt(scenePrompt)
         require(mod.allowed) { mod.reason ?: "Content moderation blocked this visual prompt." }
 
-        val model = Firebase.ai.generativeModel(
-            modelName = IMAGE_MODEL_NAME,
-            generationConfig = generationConfig {
-                responseModalities = listOf(ResponseModality.IMAGE)
-            },
-        )
-        val inputContent = content {
-            if (keepLikeness && referenceBitmaps.isNotEmpty()) {
-                referenceBitmaps.take(3).forEach { bmp -> image(bmp) }
-            }
-            text(
-                buildString {
-                    appendLine("Create a cinematic $aspectRatio music video still frame for category: $videoTypeLabel.")
-                    appendLine("No embedded text, no watermarks, no captions, no nudity, no drugs, no graphic violence.")
-                    if (keepLikeness && referenceBitmaps.isNotEmpty()) {
-                        appendLine("Preserve the facial features, likeness, hair, expression, and aesthetic presence of the person shown in the attached consented reference image(s) seamlessly integrated into this scene.")
-                    }
-                    appendLine("Scene art direction: ${scenePrompt.trim().ifBlank { "Moody crimson & obsidian studio spotlight performance" }}")
-                    appendLine("Lighting & finish: crisp 35mm cinema lens, dramatic obsidian shadows, ruby crimson rim lighting, subtle warm gold specular highlights.")
+        try {
+            val model = Firebase.ai.generativeModel(
+                modelName = IMAGE_MODEL_NAME,
+                generationConfig = generationConfig {
+                    responseModalities = listOf(ResponseModality.IMAGE)
                 },
             )
-        }
-        try {
+            val inputContent = content {
+                if (keepLikeness && referenceBitmaps.isNotEmpty()) {
+                    referenceBitmaps.take(3).forEach { bmp -> image(bmp) }
+                }
+                text(
+                    buildString {
+                        appendLine("Create a cinematic $aspectRatio music video still frame for category: $videoTypeLabel.")
+                        appendLine("No embedded text, no watermarks, no captions, no nudity, no drugs, no graphic violence.")
+                        if (keepLikeness && referenceBitmaps.isNotEmpty()) {
+                            appendLine("Preserve the facial features, likeness, hair, expression, and aesthetic presence of the person shown in the attached consented reference image(s) seamlessly integrated into this scene.")
+                        }
+                        appendLine("Scene art direction: ${scenePrompt.trim().ifBlank { "Moody crimson & obsidian studio spotlight performance" }}")
+                        appendLine("Lighting & finish: crisp 35mm cinema lens, dramatic obsidian shadows, ruby crimson rim lighting, subtle warm gold specular highlights.")
+                    },
+                )
+            }
             val response = withTimeout(IMAGE_TIMEOUT_MS) {
                 model.generateContent(inputContent)
             }
@@ -844,7 +834,7 @@ class BuddyAiRepository(
             }
             healthMonitor.logEvent("buddy_image", "HEAL", "Gemini scene timed out; switching to free image fallback.")
         } catch (e: Exception) {
-            Log.w(TAG, "Gemini video scene unavailable; using free open-source image fallback", e)
+            logWarn("Gemini video scene unavailable; using free open-source image fallback", e)
             healthMonitor.logEvent("buddy_image", "HEAL", "Gemini video scene unavailable; switching to free image fallback.")
         }
         val (w, h) = when (aspectRatio) {

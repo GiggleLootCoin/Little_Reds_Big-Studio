@@ -216,8 +216,8 @@ fun StudioLogoImage(compact: Boolean = false, modifier: Modifier = Modifier) {
         error = previewPainter,
         contentScale = ContentScale.Fit,
         modifier = modifier
-            .width(if (compact) 128.dp else 196.dp)
-            .aspectRatio(2.45f),
+            .width(if (compact) 128.dp else 248.dp)
+            .aspectRatio(1024f / 390f),
     )
 }
 
