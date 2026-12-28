@@ -51,3 +51,6 @@ local.properties
 .env
 .env.*
 !.env.example
+
+# Firebase configuration is supplied from repository/runner secrets
+app/google-services.json

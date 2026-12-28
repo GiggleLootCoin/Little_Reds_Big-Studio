@@ -37,5 +37,4 @@
     <string name="cd_delete_item">Delete item</string>
     <string name="cd_share_artifact">Share artifact</string>
     <string name="cd_play_pause">Play or pause audio</string>
-    <string name="default_web_client_id" translatable="false"></string>
 </resources>

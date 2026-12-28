@@ -25,6 +25,8 @@ Native Kotlin + Jetpack Compose Android rebuild of **Little Red's Big Studio** f
 
 ## Build & Verify
 
+Provide `app/google-services.json` locally or set `ANDROID_GOOGLE_SERVICES_JSON_BASE64` in GitHub Actions before running Android builds.
+
 ```bash
 ./gradlew :app:testDebugUnitTest
 ./gradlew :app:assembleDebug
