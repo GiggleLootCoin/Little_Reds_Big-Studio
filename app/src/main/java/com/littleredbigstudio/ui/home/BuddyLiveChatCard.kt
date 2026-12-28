@@ -30,6 +30,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CameraAlt
@@ -308,7 +310,7 @@ fun BuddyLiveChatCard(
                     modifier = Modifier.testTag("buddy_mute_button"),
                 ) {
                     Icon(
-                        imageVector = if (uiState.muted) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp,
+                        imageVector = if (uiState.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                         contentDescription = stringResource(R.string.cd_mute_buddy),
                         tint = if (uiState.muted) MaterialTheme.colorScheme.onSurfaceVariant else CrimsonPrimary,
                     )
@@ -319,7 +321,7 @@ fun BuddyLiveChatCard(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 StudioGhostButton(
                     text = if (showVoiceLab) "Hide Voice" else "Voice Lab",
-                    icon = Icons.Filled.VolumeUp,
+                    icon = Icons.AutoMirrored.Filled.VolumeUp,
                     onClick = { showVoiceLab = !showVoiceLab },
                     modifier = Modifier.weight(1f).testTag("toggle_voice_lab_button"),
                 )
@@ -333,12 +335,51 @@ fun BuddyLiveChatCard(
                     },
                     modifier = Modifier.weight(1f).testTag("buddy_camera_button"),
                 )
-                StudioGhostButton(
-                    text = if (searchMode) "Web: ON" else "Web",
-                    icon = Icons.Filled.Public,
-                    onClick = { searchMode = !searchMode },
-                    modifier = Modifier.weight(0.95f).testTag("buddy_web_toggle"),
-                )
+                if (searchMode) {
+                    StudioPrimaryButton(
+                        text = "Web: ON",
+                        icon = Icons.Filled.Public,
+                        onClick = { searchMode = false },
+                        modifier = Modifier.weight(1f).testTag("buddy_web_toggle"),
+                    )
+                } else {
+                    StudioGhostButton(
+                        text = "Live Web",
+                        icon = Icons.Filled.Public,
+                        onClick = { searchMode = true },
+                        modifier = Modifier.weight(1f).testTag("buddy_web_toggle"),
+                    )
+                }
+            }
+
+            if (searchMode || uiState.webResearchActive) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    listOf(
+                        "Little Red's music",
+                        "Love song chord progressions",
+                        "Audio mastering tips",
+                        "Latest music news",
+                    ).forEach { suggestion ->
+                        Surface(
+                            shape = CircleShape,
+                            color = CrimsonSecondary.copy(alpha = 0.85f),
+                            border = BorderStroke(1.dp, CrimsonGold.copy(alpha = 0.5f)),
+                            modifier = Modifier.clickable {
+                                viewModel.sendChatMessage(suggestion, forceWebSearch = true)
+                            },
+                        ) {
+                            Text(
+                                text = "🔍 $suggestion",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CrimsonGold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                }
             }
 
             if (showVoiceLab) {

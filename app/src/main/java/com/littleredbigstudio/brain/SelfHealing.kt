@@ -247,7 +247,13 @@ class SelfHealingCoordinator(
     companion object {
         val FAILOVER_POLICY: List<FailoverRule> = listOf(
             FailoverRule("gemini-4-hydrogen", "gemini-3.5-flash-lite", true, "Approved transient text/reasoning fallback"),
+            FailoverRule("buddy_ai", "pollinations_openai_fast", true, "Approved free zero-key open-source fallback (Nemotron / GPT-OSS)"),
+            FailoverRule("buddy_ai", "mlvoca_deepseek_r1", true, "Approved free zero-key open-source reasoning fallback (DeepSeek-R1 1.5B)"),
+            FailoverRule("buddy_ai", "mlvoca_tinyllama", true, "Approved free zero-key open-source backup (TinyLlama)"),
+            FailoverRule("gemini-nano-banana-2.1", "pollinations_image", true, "Approved free zero-key image fallback for covers & video plates"),
             FailoverRule("duckduckgo_research", "wikipedia_summary", true, "Approved equivalent free web summary fallback"),
+            FailoverRule("web_research", "wikipedia_search", true, "Approved open web encyclopedia and knowledge search"),
+            FailoverRule("web_research", "wikinews_search", true, "Approved open current events and news search"),
             FailoverRule("cloned_voice_render", "device_tts_labeled", true, "Allowed ONLY with explicit fallback label"),
             FailoverRule("singing_vocal", "spoken_tts", false, "BLOCKED: never silently swap singing to speech"),
             FailoverRule("ai_video_render", "zoom_pan_still", false, "BLOCKED: never silently swap video to a still image"),

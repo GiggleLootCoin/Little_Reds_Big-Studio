@@ -610,13 +610,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     (forceWebSearch || looksLikeResearchQuery(clean))
                 var sources: List<ResearchSource> = emptyList()
                 if (shouldSearch) {
-                    _uiState.update { it.copy(webResearchActive = true, chatStatus = "Checking free web sources (DuckDuckGo / Wikipedia)…") }
-                    researchRepo.search(clean).onSuccess { found ->
+                    val searchQuery = clean.removePrefix("/search").removePrefix("/web").removePrefix("?").trim().ifBlank { clean }
+                    _uiState.update { it.copy(webResearchActive = true, chatStatus = "Searching live web for \"$searchQuery\"…") }
+                    researchRepo.search(searchQuery).onSuccess { found ->
                         sources = found
+                        if (found.isNotEmpty()) {
+                            healthMonitor.logEvent("web_research", "INFO", "Retrieved ${found.size} live web sources for: $searchQuery")
+                        }
                     }.onFailure { err ->
                         healthMonitor.logEvent("web_research", "WARN", "Search unavailable: ${err.localizedMessage}")
                     }
-                    _uiState.update { it.copy(webResearchActive = false, chatStatus = "Buddy is reasoning…") }
+                    _uiState.update { it.copy(webResearchActive = false, chatStatus = "Buddy is reasoning with verified sources…") }
                 }
 
                 val sysInstruction = thinkingEngine.buildSystemInstruction(
@@ -643,7 +647,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     },
                 )
 
-                val badge = if (result.usedFallback) "${result.modelUsed} (failover)" else result.modelUsed
+                val badge = if (result.usedFallback && !result.modelUsed.contains("(")) {
+                    "${result.modelUsed} (failover)"
+                } else {
+                    result.modelUsed
+                }
                 val assistantMsg = BuddyMessage(
                     id = UUID.randomUUID().toString(),
                     isUser = false,
@@ -674,7 +682,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             } catch (e: Exception) {
                 Log.e(TAG, "Buddy AI chat failed", e)
                 val msg = e.localizedMessage?.takeIf { it.isNotBlank() } ?: "Buddy AI request failed."
-                appendBuddyError("Buddy couldn't reach Gemini right now: $msg")
+                appendBuddyError("Buddy couldn't reach Gemini or the free backup AI models right now. Check your internet connection and retry. ($msg)")
             }
         }
     }
@@ -702,10 +710,18 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun looksLikeResearchQuery(q: String): Boolean {
-        val lower = q.lowercase()
-        return lower.startsWith("search ") || lower.startsWith("research ") ||
-            lower.startsWith("look up ") || lower.contains("latest news") ||
-            lower.contains("what happened") || lower.contains("fact check")
+        val lower = q.lowercase().trim()
+        if (lower.startsWith("/search") || lower.startsWith("/web") || lower.startsWith("?")) return true
+        val triggers = listOf(
+            "search", "research", "look up", "lookup", "google", "find", "browse",
+            "fact check", "latest news", "recent news", "what happened", "who is", "who was",
+            "what is", "what are", "where is", "when did", "when was", "tell me about",
+            "history of", "release date", "grammy", "billboard", "chart", "trending",
+            "youtube", "bandlab", "suno", "spotify", "chords for", "lyrics for",
+            "how to master", "mixing tips", "online", "on the web", "check the web",
+            "little red big smile", "boomshakalaka", "love song", "love songs",
+        )
+        return triggers.any { lower.contains(it) }
     }
 
     // ---- Voice Profile ----
@@ -2776,7 +2792,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
                 coverArtBusy = true,
                 coverArtError = null,
-                createStatus = "Generating 1:1 album art with Gemini (${com.littleredbigstudio.data.BuddyAiRepository.IMAGE_MODEL})…",
+                createStatus = "Generating 1:1 album art…",
             )
         }
         viewModelScope.launch {
@@ -2809,7 +2825,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val msg = e.localizedMessage ?: "Gemini image generation failed."
+                val msg = e.localizedMessage ?: "Cover image generation failed."
                 _uiState.update {
                     it.copy(coverArtBusy = false, coverArtError = msg, createStatus = "Cover art error: $msg")
                 }

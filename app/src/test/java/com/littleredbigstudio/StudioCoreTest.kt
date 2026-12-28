@@ -6,7 +6,9 @@ import com.littleredbigstudio.brain.RedThinkingEngine
 import com.littleredbigstudio.brain.SelfHealingCoordinator
 import com.littleredbigstudio.brain.SystemHealthMonitor
 import com.littleredbigstudio.data.BuddyVoiceManager
+import com.littleredbigstudio.data.FreeOpenSourceAiClient
 import com.littleredbigstudio.data.StudioRepository
+import com.littleredbigstudio.data.WebResearchRepository
 import com.littleredbigstudio.model.BuddyCatalog
 import com.littleredbigstudio.model.MixSnapshot
 import com.littleredbigstudio.model.ProjectBackupEnvelope
@@ -197,5 +199,55 @@ class StudioCoreTest {
         )
         assertTrue(sys.contains("NEVER call every user 'Red'"))
         assertTrue(sys.contains("You are Buddy"))
+    }
+
+    @Test
+    fun webResearchRepositoryRetrievesVerifiedCreatorAndKnowledgeSources() = runTest {
+        val monitor = SystemHealthMonitor()
+        val coordinator = SelfHealingCoordinator(monitor)
+        val repo = WebResearchRepository(monitor, coordinator)
+
+        val creatorResults = repo.search("Little Red Big Smile love music").getOrThrow()
+        assertTrue("Expected non-empty sources for Little Red Big Smile", creatorResults.isNotEmpty())
+        assertTrue("Expected official YouTube or BandLab link", creatorResults.any { it.url.contains("youtube.com") || it.url.contains("bandlab.com") })
+
+        val knowledgeResults = repo.search("audio mastering equalization").getOrThrow()
+        assertTrue("Expected non-empty sources for audio mastering", knowledgeResults.isNotEmpty())
+        assertTrue("Expected valid https link", knowledgeResults.all { it.url.startsWith("https://") })
+        assertTrue("Expected non-empty snippets", knowledgeResults.all { it.snippet.isNotBlank() })
+    }
+
+    @Test
+    fun freeOpenSourceAiSanitizesStripsReasoningAndExtractsJson() {
+        val rawSystem = "You are Buddy, the studio companion.\nPrivate perspective reference: secret owner text"
+        val sanitized = FreeOpenSourceAiClient.sanitizePublicSystemPrompt(rawSystem)
+        assertTrue(sanitized.contains("You are Buddy"))
+        assertFalse(sanitized.contains("secret owner text"))
+
+        val withThink = "<think>internal thoughts</think>Here is your chorus line."
+        assertEquals("Here is your chorus line.", FreeOpenSourceAiClient.stripReasoningTags(withThink))
+
+        val fenced = "Sure!\n```json\n{\"title\":\"Crimson Glow\",\"brief\":\"Warm\"}\n```\nEnjoy!"
+        val extracted = FreeOpenSourceAiClient.extractJsonObject(fenced)
+        assertEquals("{\"title\":\"Crimson Glow\",\"brief\":\"Warm\"}", extracted)
+
+        assertTrue(SelfHealingCoordinator.isApprovedFailover("buddy_ai", "pollinations_openai_fast"))
+        assertTrue(SelfHealingCoordinator.isApprovedFailover("buddy_ai", "mlvoca_deepseek_r1"))
+        assertTrue(SelfHealingCoordinator.isApprovedFailover("buddy_ai", "mlvoca_tinyllama"))
+        assertTrue(SelfHealingCoordinator.isApprovedFailover("gemini-nano-banana-2.1", "pollinations_image"))
+    }
+
+    @Test
+    fun freeOpenSourceAiReturnsLiveReply() = runTest {
+        val client = FreeOpenSourceAiClient()
+        val reply = client.generateReply(
+            systemPrompt = "You are Buddy, a friendly music studio assistant. Keep answers to 1 short sentence.",
+            userPrompt = "Say hello and give one quick tip for writing a catchy chorus.",
+        )
+        assertTrue("Expected non-blank reply from free open-source AI", reply.text.isNotBlank())
+        assertTrue(
+            "Expected verified provider, got ${reply.provider}",
+            reply.provider in setOf("pollinations", "mlvoca"),
+        )
     }
 }
