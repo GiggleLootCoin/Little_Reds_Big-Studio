@@ -14,6 +14,7 @@ import com.littleredbigstudio.model.StudioProject
 import com.littleredbigstudio.model.StudioProjectDoc
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
@@ -23,18 +24,22 @@ import kotlinx.coroutines.tasks.await
  */
 class FirestoreRepository(context: Context) {
     private val databaseId: String = context.applicationContext.getString(R.string.firestore_database_id)
-    private val db: FirebaseFirestore = FirebaseFirestore.getInstance(databaseId)
-    private val auth: FirebaseAuth = FirebaseAuth.getInstance()
+    private val db: FirebaseFirestore? = runCatching { FirebaseFirestore.getInstance(databaseId) }.getOrNull()
+    private val auth: FirebaseAuth? = runCatching { FirebaseAuth.getInstance() }.getOrNull()
 
     private fun requireUserId(): String =
-        auth.currentUser?.uid?.takeIf { it.isNotBlank() }
+        auth?.currentUser?.uid?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("Please sign in with Google to use cloud sync.")
 
-    fun currentUid(): String? = auth.currentUser?.uid?.takeIf { it.isNotBlank() }
+    private fun requireDatabase(): FirebaseFirestore =
+        db ?: throw IllegalStateException("Cloud sync is not configured for this app build.")
+
+    fun currentUid(): String? = auth?.currentUser?.uid?.takeIf { it.isNotBlank() }
 
     fun observeProfile(uid: String): Flow<CreatorProfileDoc?> {
         require(uid.isNotBlank()) { "Cannot observe profile with blank UID." }
-        return db.collection("users")
+        val database = db ?: return emptyFlow()
+        return database.collection("users")
             .document(uid)
             .collection("profile")
             .document("main")
@@ -53,7 +58,8 @@ class FirestoreRepository(context: Context) {
 
     fun observeProjects(uid: String): Flow<List<StudioProjectDoc>> {
         require(uid.isNotBlank()) { "Cannot observe projects with blank UID." }
-        return db.collection("users")
+        val database = db ?: return emptyFlow()
+        return database.collection("users")
             .document(uid)
             .collection("projects")
             .snapshots()
@@ -69,7 +75,8 @@ class FirestoreRepository(context: Context) {
 
     fun observeStationItems(uid: String): Flow<List<StationItemDoc>> {
         require(uid.isNotBlank()) { "Cannot observe station items with blank UID." }
-        return db.collection("users")
+        val database = db ?: return emptyFlow()
+        return database.collection("users")
             .document(uid)
             .collection("stationItems")
             .snapshots()
@@ -87,8 +94,9 @@ class FirestoreRepository(context: Context) {
         var path: String? = null
         return try {
             val uid = requireUserId()
+            val database = requireDatabase()
             path = "users/$uid/profile/main"
-            val docRef = db.collection("users").document(uid).collection("profile").document("main")
+            val docRef = database.collection("users").document(uid).collection("profile").document("main")
             val exists = docRef.get().await().exists()
             if (exists) {
                 docRef.update(CreatorProfileDoc.toUpdateMap(profile)).await()
@@ -108,9 +116,10 @@ class FirestoreRepository(context: Context) {
         var path: String? = null
         return try {
             val uid = requireUserId()
+            val database = requireDatabase()
             val safeId = StudioProjectDoc.sanitizeId(project.id)
             path = "users/$uid/projects/$safeId"
-            val docRef = db.collection("users").document(uid).collection("projects").document(safeId)
+            val docRef = database.collection("users").document(uid).collection("projects").document(safeId)
             val exists = docRef.get().await().exists()
             if (exists) {
                 docRef.update(StudioProjectDoc.toUpdateMap(project)).await()
@@ -130,9 +139,10 @@ class FirestoreRepository(context: Context) {
         var path: String? = null
         return try {
             val uid = requireUserId()
+            val database = requireDatabase()
             val safeId = StudioProjectDoc.sanitizeId(projectId)
             path = "users/$uid/projects/$safeId"
-            db.collection("users").document(uid).collection("projects").document(safeId).delete().await()
+            database.collection("users").document(uid).collection("projects").document(safeId).delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -151,9 +161,10 @@ class FirestoreRepository(context: Context) {
         var path: String? = null
         return try {
             val uid = requireUserId()
+            val database = requireDatabase()
             val safeId = StationItemDoc.sanitizeId(item.id)
             path = "users/$uid/stationItems/$safeId"
-            val docRef = db.collection("users").document(uid).collection("stationItems").document(safeId)
+            val docRef = database.collection("users").document(uid).collection("stationItems").document(safeId)
             val exists = docRef.get().await().exists()
             if (exists) {
                 docRef.update(StationItemDoc.toUpdateMap(item)).await()
@@ -173,9 +184,10 @@ class FirestoreRepository(context: Context) {
         var path: String? = null
         return try {
             val uid = requireUserId()
+            val database = requireDatabase()
             val safeId = StationItemDoc.sanitizeId(itemId)
             path = "users/$uid/stationItems/$safeId"
-            db.collection("users").document(uid).collection("stationItems").document(safeId).delete().await()
+            database.collection("users").document(uid).collection("stationItems").document(safeId).delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

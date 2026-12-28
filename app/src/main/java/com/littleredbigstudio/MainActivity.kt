@@ -203,14 +203,22 @@ private fun StudioApp(
 
     // Bind Firebase Auth state changes to auth-gated Firestore sync lifecycle
     DisposableEffect(viewModel) {
-        val auth = FirebaseAuth.getInstance()
-        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-            val user = firebaseAuth.currentUser
-            viewModel.bindFirebaseUser(user?.uid, user?.email, user?.displayName)
+        val auth = runCatching { FirebaseAuth.getInstance() }.getOrNull()
+        val listener = auth?.let { firebaseAuth ->
+            FirebaseAuth.AuthStateListener { authInstance ->
+                val user = authInstance.currentUser
+                viewModel.bindFirebaseUser(user?.uid, user?.email, user?.displayName)
+            }
         }
-        auth.addAuthStateListener(listener)
+        if (auth != null && listener != null) {
+            auth.addAuthStateListener(listener)
+        } else {
+            viewModel.bindFirebaseUser(null, null, null)
+        }
         onDispose {
-            auth.removeAuthStateListener(listener)
+            if (auth != null && listener != null) {
+                auth.removeAuthStateListener(listener)
+            }
         }
     }
 

@@ -25,6 +25,13 @@ val supabaseKey = readEnvValue("SUPABASE_PUBLISHABLE_KEY").ifBlank {
     readEnvValue("VITE_SUPABASE_PUBLISHABLE_KEY")
 }
 
+fun escapeBuildConfigString(value: String): String =
+    value
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+        .replace("\r", "\\r")
+        .replace("\n", "\\n")
+
 android {
     namespace = "com.littleredbigstudio"
     compileSdk = 36
@@ -36,21 +43,12 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
-        buildConfigField("String", "SUPABASE_URL", "\"${supabaseUrl.replace("\"", "\\\"")}\"")
+        buildConfigField("String", "SUPABASE_URL", "\"${escapeBuildConfigString(supabaseUrl)}\"")
         buildConfigField(
             "String",
             "SUPABASE_PUBLISHABLE_KEY",
-            "\"${supabaseKey.replace("\"", "\\\"")}\"",
+            "\"${escapeBuildConfigString(supabaseKey)}\"",
         )
-    }
-
-    signingConfigs {
-        getByName("debug") {
-            storeFile = file("${rootDir}/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
     }
 
     buildTypes {
@@ -62,7 +60,7 @@ android {
             )
         }
         debug {
-            signingConfig = signingConfigs.getByName("debug")
+            isDebuggable = true
         }
     }
 

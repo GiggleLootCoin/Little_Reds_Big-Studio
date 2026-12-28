@@ -41,3 +41,16 @@ twa/twa-init-*
 *.njsproj
 *.sln
 *.sw?
+
+# Gradle
+.gradle/
+**/build/
+local.properties
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Firebase configuration is supplied from repository/runner secrets
+app/google-services.json
