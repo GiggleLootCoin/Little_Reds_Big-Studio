@@ -27,6 +27,8 @@ Native Kotlin + Jetpack Compose Android rebuild of **Little Red's Big Studio** f
 
 Provide `app/google-services.json` locally or set `ANDROID_GOOGLE_SERVICES_JSON_BASE64` in GitHub Actions before running Android builds.
 
+Every successful **Android CI** run uploads an installable debug APK as the `little-reds-big-studio-debug-<commit>` artifact for 14 days. Open the run in **Actions**, scroll to **Artifacts**, and download the ZIP; extract it and open `app-debug.apk` on your Android device. Approve installation from that source if Android prompts you. Debug builds use CI Firebase placeholders unless the repository secret is configured, so cloud sign-in/sync may not work.
+
 ```bash
 ./gradlew :app:testDebugUnitTest
 ./gradlew :app:assembleDebug
