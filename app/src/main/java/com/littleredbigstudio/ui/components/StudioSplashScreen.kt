@@ -9,6 +9,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -42,7 +43,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -59,7 +59,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import com.littleredbigstudio.R
 import com.littleredbigstudio.ui.theme.CrimsonEmber
 import com.littleredbigstudio.ui.theme.CrimsonGold
@@ -161,7 +160,7 @@ fun StudioSplashScreen(
             launch { entranceAlpha.animateTo(1f, tween(480, easing = FastOutSlowInEasing)) }
             launch { entranceZoom.animateTo(1f, tween(1100, easing = FastOutSlowInEasing)) }
             launch {
-                loadProgress.animateTo(1f, tween(3450, easing = FastOutSlowInEasing))
+                loadProgress.animateTo(1f, tween(2400, easing = FastOutSlowInEasing))
                 onFinished()
             }
         }
@@ -205,8 +204,6 @@ fun StudioSplashScreen(
         (a * 0.65f + b * 0.55f).coerceIn(0f, 1f)
     }
 
-    val heroPreview = if (LocalInspectionMode.current) painterResource(R.drawable.img_splash_hero) else null
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -218,12 +215,10 @@ fun StudioSplashScreen(
             )
             .testTag("studio_splash_screen"),
     ) {
-        // 1. Full-screen generated portrait artwork animated with smooth breathing Ken Burns motion
-        AsyncImage(
-            model = R.drawable.img_splash_hero,
+        // 1. Full-screen generated portrait artwork rendered immediately on frame 1 with breathing motion
+        Image(
+            painter = painterResource(R.drawable.img_splash_hero),
             contentDescription = stringResource(R.string.cd_studio_logo),
-            placeholder = heroPreview,
-            error = heroPreview,
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
@@ -261,7 +256,6 @@ fun StudioSplashScreen(
                 ),
                 radius = w * 0.52f,
                 center = headCenter,
-                blendMode = BlendMode.Plus,
             )
 
             // Hoodie heart glowing heartbeat pulse
@@ -279,7 +273,6 @@ fun StudioSplashScreen(
                 ),
                 radius = heartRadius,
                 center = heartCenter,
-                blendMode = BlendMode.Plus,
             )
 
             // Glossy diagonal sheen sweeping across the dripping "LittleRed's Big Studio" logo
@@ -299,7 +292,6 @@ fun StudioSplashScreen(
                 ),
                 topLeft = Offset(0f, h * 0.12f),
                 size = Size(w, h * 0.20f),
-                blendMode = BlendMode.Plus,
             )
 
             // Perspective circular bass-wave ripples expanding across the dark reflective floor
@@ -314,7 +306,6 @@ fun StudioSplashScreen(
                     topLeft = Offset(cx - rx, floorY - ry),
                     size = Size(rx * 2f, ry * 2f),
                     style = Stroke(width = (2.4f - rt * 1.4f).dp.toPx()),
-                    blendMode = BlendMode.Plus,
                 )
             }
 
@@ -346,7 +337,6 @@ fun StudioSplashScreen(
                         topLeft = Offset(bx - barWidth / 2f, eqCenterY - barHeight),
                         size = Size(barWidth, barHeight * 2f),
                         cornerRadius = CornerRadius(barWidth, barWidth),
-                        blendMode = BlendMode.Plus,
                     )
                 }
             }
@@ -376,7 +366,6 @@ fun StudioSplashScreen(
                         color = if (idx % 3 == 0) CrimsonGold.copy(alpha = pAlpha) else CrimsonEmber.copy(alpha = pAlpha),
                         radius = r,
                         center = Offset(px, y),
-                        blendMode = BlendMode.Plus,
                     )
                 }
             }
@@ -484,13 +473,11 @@ private fun DrawScope.drawMiniGlowHeart(
         ),
         radius = size * 1.45f,
         center = center,
-        blendMode = BlendMode.Plus,
     )
     drawPath(
         path = path,
         color = color,
         style = Stroke(width = 1.3.dp.toPx(), cap = StrokeCap.Round),
-        blendMode = BlendMode.Plus,
     )
 }
 

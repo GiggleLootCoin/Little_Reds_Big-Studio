@@ -52,9 +52,46 @@ android {
         )
     }
 
+    val debugKeystoreFile = rootProject.file("debug.keystore")
+    val releaseStorePath = readEnvValue("ANDROID_RELEASE_KEYSTORE_PATH")
+        .ifBlank { readEnvValue("RELEASE_STORE_FILE") }
+    val releaseStorePassword = readEnvValue("ANDROID_RELEASE_KEYSTORE_PASSWORD")
+        .ifBlank { readEnvValue("RELEASE_STORE_PASSWORD") }
+    val releaseKeyAlias = readEnvValue("ANDROID_RELEASE_KEY_ALIAS")
+        .ifBlank { readEnvValue("RELEASE_KEY_ALIAS") }
+    val releaseKeyPassword = readEnvValue("ANDROID_RELEASE_KEY_PASSWORD")
+        .ifBlank { readEnvValue("RELEASE_KEY_PASSWORD") }
+    val hasReleaseSigning = releaseStorePath.isNotBlank() &&
+        file(releaseStorePath).exists() &&
+        releaseStorePassword.isNotBlank() &&
+        releaseKeyAlias.isNotBlank() &&
+        releaseKeyPassword.isNotBlank()
+
+    signingConfigs {
+        if (debugKeystoreFile.exists()) {
+            create("debugConfig") {
+                storeFile = debugKeystoreFile
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStorePath)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -62,6 +99,9 @@ android {
         }
         debug {
             isDebuggable = true
+            if (debugKeystoreFile.exists()) {
+                signingConfig = signingConfigs.getByName("debugConfig")
+            }
         }
     }
 

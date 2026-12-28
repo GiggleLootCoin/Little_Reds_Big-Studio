@@ -14,6 +14,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -66,13 +67,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.littleredbigstudio.R
 import com.littleredbigstudio.audio.BeatEnergyEngine
 import com.littleredbigstudio.audio.MasteringDspEngine
@@ -204,16 +203,9 @@ fun AnimatedCrimsonBackground(
 
 @Composable
 fun StudioLogoImage(compact: Boolean = false, modifier: Modifier = Modifier) {
-    val previewPainter = if (LocalInspectionMode.current) {
-        painterResource(R.drawable.img_studio_logo)
-    } else {
-        null
-    }
-    AsyncImage(
-        model = R.drawable.img_studio_logo,
+    Image(
+        painter = painterResource(R.drawable.img_studio_logo),
         contentDescription = stringResource(R.string.cd_studio_logo),
-        placeholder = previewPainter,
-        error = previewPainter,
         contentScale = ContentScale.Fit,
         modifier = modifier
             .width(if (compact) 128.dp else 248.dp)

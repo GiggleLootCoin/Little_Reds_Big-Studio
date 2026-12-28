@@ -226,7 +226,7 @@ private fun StudioApp(
 
     // Hard safety timeout so the animated splash can never linger even on slow devices
     LaunchedEffect(Unit) {
-        delay(4500)
+        delay(3400)
         showSplash = false
     }
 
